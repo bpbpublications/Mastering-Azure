@@ -1,0 +1,96 @@
+1.	param location string = 'westus3'
+2.	param vmName string = 'myUbuntuVM'
+3.	param adminUsername string = 'adminUser'
+4.	@secure()
+5.	@sys.description('Your admin password')
+6.	param adminPassword string
+7.	
+8.	var virtualNetworkName = '${vmName}-vnet'
+9.	var subnetName = 'Subnet1'
+10.	var subnetRef = resourceId('Microsoft.Network/virtualNetworks/subnets', virtualNetworkName, subnetName)   
+11.	
+12.	resource vnet 'Microsoft.Network/virtualNetworks@2023-04-01' = {
+13.	  name: virtualNetworkName
+14.	  location: location
+15.	  properties: {
+16.	    addressSpace: {
+17.	      addressPrefixes: [
+18.	        '10.0.0.0/16'
+19.	      ]
+20.	    }
+21.	    subnets: [
+22.	      {
+23.	        name: subnetName
+24.	        properties: {
+25.	          addressPrefix: '10.0.0.0/24'
+26.	        }
+27.	      }
+28.	    ]
+29.	  }
+30.	}
+31.	
+32.	resource publicIp 'Microsoft.Network/publicIPAddresses@2023-04-01' = {
+33.	  name: '${vmName}-ip'
+34.	  location: location
+35.	  properties: {
+36.	    publicIPAllocationMethod: 'Dynamic'
+37.	  }
+38.	}
+39.	
+40.	resource nic 'Microsoft.Network/networkInterfaces@2023-04-01' = {
+41.	  name: '${vmName}-nic'
+42.	  location: location
+43.	  properties: {
+44.	    ipConfigurations: [
+45.	      {
+46.	        name: 'ipconfig1'
+47.	        properties: {
+48.	          subnet: {
+49.	            id: subnetRef
+50.	          }
+51.	          privateIPAllocationMethod: 'Dynamic'
+52.	          publicIPAddress: {
+53.	            id: publicIp.id
+54.	          }
+55.	        }
+56.	      }
+57.	    ]
+58.	  }
+59.	  dependsOn: [
+60.	    vnet
+61.	  ]
+62.	}
+63.	
+64.	resource vm 'Microsoft.Compute/virtualMachines@2023-09-01' = {
+65.	  name: vmName
+66.	  location: location
+67.	  properties: {
+68.	    hardwareProfile: {
+69.	      vmSize: 'Standard_D4s_v3'
+70.	    }
+71.	    storageProfile: {
+72.	      imageReference: {
+73.	        publisher: 'Canonical'
+74.	        offer: '0001-com-ubuntu-server-mantic'
+75.	        sku: '23_10-gen2'
+76.	        version: 'latest'
+77.	      }
+78.	      osDisk: {
+79.	        createOption: 'FromImage'
+80.	        diskSizeGB: 30
+81.	      }
+82.	    }
+83.	    osProfile: {
+84.	      computerName: vmName
+85.	      adminUsername: adminUsername
+86.	      adminPassword: adminPassword
+87.	    }
+88.	    networkProfile: {
+89.	      networkInterfaces: [
+90.	        {
+91.	          id: nic.id
+92.	        }
+93.	      ]
+94.	    }
+95.	  }
+96.	}
